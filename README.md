@@ -5,7 +5,7 @@
 
 # Covault
 
-**Options, fully collateralized. Settled in Bitcoin.**
+**Options, fully collateralized. Settled in sBTC or STX.**
 
 A fully-collateralized, cash-settled European options clearinghouse on Stacks,
 collateralized and settled in **sBTC** or **native STX**.

@@ -35,7 +35,7 @@ export const GLOSSARY = {
   },
   strike: {
     label: "Strike",
-    text: "The reference price the option settles against at expiry.",
+    text: "The reference price the option settles against.",
   },
   expiry: {
     label: "Expiry",
@@ -43,7 +43,7 @@ export const GLOSSARY = {
   },
   "settlement-price": {
     label: "Settlement price",
-    text: "The oracle-reported price recorded at expiry. It fixes each side's payoff to the unit.",
+    text: "The price recorded once, after expiry, from DIA's on-chain feeds. It fixes each side's payoff to the unit.",
   },
   "post-condition": {
     label: "Post-condition",

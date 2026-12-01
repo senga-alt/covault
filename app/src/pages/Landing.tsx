@@ -10,6 +10,7 @@ import { BrandMark } from "../components/BrandMark";
 import { NETWORK } from "../lib/config";
 
 const GITHUB_URL = "https://github.com/senga-alt/covault";
+const X_URL = "https://x.com/covaultdev";
 
 /* ------------------------------------------------------------------ */
 /* small pieces                                                        */
@@ -125,7 +126,7 @@ function Hero() {
         <div className="relative z-10">
           <h1 className="anim-rise font-display text-[clamp(2.6rem,4.5vw,4.1rem)] font-extrabold leading-[1.06] tracking-[-0.02em]">
             <span className="block">Options, fully collateralized.</span>
-            <span className="block text-seal">Settled in Bitcoin.</span>
+            <span className="block text-seal">In sBTC or STX.</span>
           </h1>
           <div className="mt-10 grid items-start gap-12 md:mt-12 lg:grid-cols-[7fr_5fr] lg:gap-16">
             <div>
@@ -134,7 +135,7 @@ function Hero() {
                 native STX. No margin calls, no liquidations, nothing to go insolvent.
               </p>
               <div className="anim-rise anim-rise-3 mt-9 flex flex-col items-stretch gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-5">
-                <SealButton to="/app" className="justify-center sm:justify-start">Enter the vault</SealButton>
+                <SealButton to="/app" className="justify-center sm:justify-start">Open the markets</SealButton>
                 <OutlineButton href="#how-it-works" className="justify-center sm:justify-start">
                   How it works
                 </OutlineButton>
@@ -165,7 +166,7 @@ function Hero() {
 const CLAIMS: { t: string; d: string }[] = [
   { t: "No margin calls", d: "Collateral is locked once, in full, the moment an option is written. Nothing can demand more later." },
   { t: "No liquidation engine", d: "There is no position to liquidate, no keeper race, no cascade. The machinery that makes derivatives dangerous simply is not here." },
-  { t: "One price, once", d: "A single settlement price per series, at expiry, on Bitcoin block time. That is the entire trusted surface." },
+  { t: "One price, once", d: "A single settlement price per series, derived on-chain from DIA's feeds after expiry. It can only ever affect its own series." },
   { t: "Nothing to go insolvent", d: "The holder's payoff and the writer's leftover are two cuts of one escrow. They sum to the collateral. Exactly, every time." },
 ];
 
@@ -247,7 +248,7 @@ function Invariant() {
 const STEPS: { n: string; t: string; d: string }[] = [
   { n: "I", t: "Write", d: "Lock collateral in sBTC or STX. Receive the option and the obligation as separate, tradable positions." },
   { n: "II", t: "Trade", d: "Sell the option for premium on the on-chain order book, or peer-to-peer. Partial fills supported." },
-  { n: "III", t: "Settle", d: "At expiry, one settlement price is recorded per series, measured in Bitcoin blocks, not server time." },
+  { n: "III", t: "Settle", d: "After expiry, measured in Bitcoin blocks, one settlement price is recorded per series from DIA's on-chain feeds." },
   { n: "IV", t: "Exercise & reclaim", d: "The holder takes the payoff, the writer reclaims the rest. The two always sum to the escrow." },
 ];
 
@@ -300,7 +301,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Where does the settlement price come from?",
-    a: "Each series records one settlement price at expiry, measured on Bitcoin block height. In the current version an authorized reporter posts it; the integration underway replaces this with an on-chain price feed. A wrong price can only ever affect its own series.",
+    a: "Each series records one settlement price after it expires at a Bitcoin block height. The price is derived on-chain from DIA's BTC/USD and STX/USD feeds, and anyone can trigger it. It is taken when the first settlement lands, so settle promptly after expiry; the Settlement page in the docs explains the timing. A wrong price can only ever affect its own series.",
   },
   {
     q: "Which assets can collateralize a series?",
@@ -377,12 +378,12 @@ function Faq() {
               itself is small enough to read in one sitting.
             </p>
             <a
-              href={GITHUB_URL}
+              href={X_URL}
               target="_blank"
               rel="noreferrer"
               className="mt-6 inline-flex items-center gap-1.5 text-[15px] font-medium text-paper underline decoration-rule underline-offset-4 transition-colors duration-200 hover:text-seal-hi pointer-coarse:min-h-11"
             >
-              Get in touch <ArrowUpRight size={15} aria-hidden />
+              Message us on X <ArrowUpRight size={15} aria-hidden />
             </a>
           </div>
           <div className="space-y-2.5">
@@ -410,7 +411,7 @@ function Closing() {
           contract, to the unit.
         </p>
         <div className="mt-10 flex justify-center px-2">
-          <SealButton to="/app" className="w-full justify-center sm:w-auto">Enter the vault</SealButton>
+          <SealButton to="/app" className="w-full justify-center sm:w-auto">Open the markets</SealButton>
         </div>
       </Reveal>
     </section>
@@ -442,12 +443,14 @@ function LandingFooter() {
                 <li><Link to="/app" className="hover:text-paper">Markets</Link></li>
                 <li><Link to="/app/portfolio" className="hover:text-paper">Portfolio</Link></li>
                 <li><Link to="/docs" className="hover:text-paper">Documentation</Link></li>
+                <li><a href={GITHUB_URL} target="_blank" rel="noreferrer" className="hover:text-paper">Source code</a></li>
+                <li><a href={X_URL} target="_blank" rel="noreferrer" className="hover:text-paper">X</a></li>
               </ul>
             </nav>
           </div>
           <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-6 text-xs text-paper-dim">
             <span>{NETWORK === "testnet" ? "Testnet software. " : ""}Not investment advice.</span>
-            <span>Built on Stacks, settled in Bitcoin.</span>
+            <span>Built on Stacks, settled in sBTC or STX.</span>
           </div>
         </div>
     </footer>
