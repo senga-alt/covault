@@ -80,3 +80,14 @@ npm run lifecycle -- demo --asset=sbtc    # sBTC series (check funds first: npm 
   post-conditions without broadcasting it. Use it before running anything on mainnet.
 - On mainnet (`NETWORK=mainnet`), the sBTC principal switches automatically to
   `SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token`.
+
+## Settlement keeper
+
+`npm run lifecycle -- keeper` settles every DIA-settleable series as soon as it expires, which is
+how Covault keeps its published rule: settlement within 6 Bitcoin blocks of every expiry. It checks
+every 60 seconds (pass a number of seconds to change that), skips series that are settled or not yet
+expired, and waits while DIA's feeds are stale instead of sending a call that would fail with u206.
+Leave it running across each expiry. Settlement is permissionless, so the keeper's wallet only pays
+fees; a separate wallet with a few STX keeps the deployer's key out of a long-running process.
+
+`npm run lifecycle -- settle-dia <id>` does the same for one series, by hand.

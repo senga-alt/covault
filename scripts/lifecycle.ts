@@ -23,7 +23,9 @@
  *   npm run lifecycle -- list <id> <qty> <price>            # sell part of your long
  *   npm run lifecycle -- fill <offerId> <qty> [--asset=sbtc] # buy from an open offer
  *   npm run lifecycle -- cancel <offerId>
- *   npm run lifecycle -- settle <id> <price>
+ *   npm run lifecycle -- settle <id> <price>                # oracle-only manual path
+ *   npm run lifecycle -- settle-dia <id>                    # settle from DIA, like the app
+ *   npm run lifecycle -- keeper [seconds]                   # settle each series as it expires
  *   npm run lifecycle -- exercise <id> <qty> [--asset=sbtc]
  *   npm run lifecycle -- reclaim <id> <qty> [--asset=sbtc]
  *   npm run lifecycle -- demo [--asset=sbtc]   # create + write, wait for expiry, settle + exercise + reclaim
@@ -64,6 +66,14 @@ const SBTC_CONTRACT =
   NETWORK === "mainnet"
     ? "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token"
     : "ST1F7QA2MDF17S807EPA36TSS8AMEFY4KA9TVGWXT.sbtc-token";
+
+// The settler (core's authorized oracle) and the DIA oracle it is pinned to.
+const SETTLER_NAME = process.env.SETTLER_NAME ?? "covault-settler";
+const DIA_CONTRACT =
+  NETWORK === "mainnet"
+    ? "SP1G48FZ4Y7JY8G2Z0N51QTCYGBQ6F4J43J77BQC0.dia-oracle"
+    : "ST1S5ZGRZV5K4S9205RWPRTX9RGS9JV40KQMR4G1J.dia-oracle";
+const DIA_PAIRS = ["STX-SBTC", "SBTC-STX"];
 
 // --asset=stx (default) | --asset=sbtc, allowed on any command.
 type Asset = "stx" | "sbtc";
@@ -121,10 +131,16 @@ async function loadSender(): Promise<{ address: string; privateKey: string }> {
 // chain helpers
 // ---------------------------------------------------------------------------
 
-async function readOnly(fn: string, args: ClarityValue[], sender: string): Promise<any> {
+async function readOnly(
+  fn: string,
+  args: ClarityValue[],
+  sender: string,
+  contractAddress = CONTRACT_ADDRESS,
+  contractName = CONTRACT_NAME
+): Promise<any> {
   const cv = await fetchCallReadOnlyFunction({
-    contractAddress: CONTRACT_ADDRESS,
-    contractName: CONTRACT_NAME,
+    contractAddress,
+    contractName,
     functionName: fn,
     functionArgs: args,
     senderAddress: sender,
@@ -136,11 +152,16 @@ async function readOnly(fn: string, args: ClarityValue[], sender: string): Promi
 // Deny mode, as in the dApp: the transaction aborts on-chain unless every token movement
 // is covered by `postConditions` at exactly the stated amount. Calls that move no tokens
 // pass an empty list, so any unexpected transfer aborts them too.
-async function callPublic(fn: string, args: ClarityValue[], postConditions: PostCondition[]): Promise<string> {
+async function callPublic(
+  fn: string,
+  args: ClarityValue[],
+  postConditions: PostCondition[],
+  contractName = CONTRACT_NAME
+): Promise<string> {
   const { privateKey } = await loadSender();
   const tx = await makeContractCall({
     contractAddress: CONTRACT_ADDRESS,
-    contractName: CONTRACT_NAME,
+    contractName,
     functionName: fn,
     functionArgs: args,
     senderKey: privateKey,
@@ -374,6 +395,55 @@ async function reclaim(id: number, qty: number) {
   await waitForTx(txid, `reclaim ${qty}`);
 }
 
+// Settle a series from DIA through the settler, as the app's Settle button does.
+// Recording a price moves no tokens, so the call carries no post-conditions.
+async function settleDia(id: number) {
+  const txid = await callPublic("settle-from-dia", [Cl.uint(id), Cl.principal(DIA_CONTRACT)], [], SETTLER_NAME);
+  await waitForTx(txid, `settle-from-dia ${id}`);
+}
+
+// True when both DIA quotes the settler reads are inside its freshness window, so a
+// settlement sent now will not fail with u206.
+async function feedsFresh(sender: string): Promise<boolean> {
+  const [diaAddress, diaName] = DIA_CONTRACT.split(".");
+  for (const pair of ["STX/USD", "BTC/USD"]) {
+    const q = await readOnly("get-value", [Cl.stringAscii(pair)], sender, diaAddress, diaName);
+    const ts = q.value?.value?.timestamp?.value;
+    if (ts === undefined) return false;
+    const fresh = await readOnly("is-fresh", [Cl.uint(ts)], sender, CONTRACT_ADDRESS, SETTLER_NAME);
+    if (fresh.value !== true) return false;
+  }
+  return true;
+}
+
+// Settle every DIA-settleable series as soon as it expires, so the price is taken at
+// expiry rather than at a moment either side picks (security review F-7). Checks every
+// `intervalSec` seconds and waits out stale feeds instead of sending a failing call.
+async function keeper(intervalSec: number) {
+  const { address } = await loadSender();
+  console.log(`keeper on ${NETWORK}: settling through ${CONTRACT_ADDRESS}.${SETTLER_NAME}, checking every ${intervalSec}s`);
+  for (;;) {
+    try {
+      const count = Number((await readOnly("get-series-count", [], address)).value);
+      const burn = await getBurnHeight();
+      for (let id = 0; id < count; id++) {
+        const s = (await readOnly("get-series", [Cl.uint(id)], address)).value?.value;
+        if (!s || s.settled.value || burn < Number(s.expiry.value) || !DIA_PAIRS.includes(s.underlying.value)) continue;
+        if (!(await feedsFresh(address))) {
+          console.log(`  series ${id} expired at burn #${s.expiry.value}; DIA feeds are stale, waiting for the next update`);
+          continue;
+        }
+        console.log(`  series ${id} expired at burn #${s.expiry.value} (now #${burn}); settling`);
+        await settleDia(id);
+      }
+    } catch (e) {
+      console.error(`  ${e instanceof Error ? e.message : e}; retrying next round`);
+    }
+    if (DRY_RUN) return;
+    await sleep(intervalSec * 1000);
+  }
+}
+
 async function waitForExpiry(expiry: number) {
   console.log(`Waiting for burn height to reach expiry (#${expiry}). Testnet burn blocks are ~10 min.`);
   for (;;) {
@@ -421,6 +491,8 @@ async function main() {
     case "status": return status(n(0));
     case "write": return write(n(0), n(1));
     case "settle": return settle(n(0), n(1));
+    case "settle-dia": return settleDia(n(0));
+    case "keeper": return keeper(n(0) || 60);
     case "list": return list(n(0), n(1), n(2));
     case "fill": return fill(n(0), n(1));
     case "cancel": return cancel(n(0));
@@ -428,7 +500,7 @@ async function main() {
     case "reclaim": return reclaim(n(0), n(1));
     case "demo": return demo();
     default:
-      console.log("commands: whoami | balance | create <strike> <expiryAhead> | status <id> | write <id> <qty> | list <id> <qty> <price> | fill <offerId> <qty> | cancel <offerId> | settle <id> <price> | exercise <id> <qty> | reclaim <id> <qty> | demo");
+      console.log("commands: whoami | balance | create <strike> <expiryAhead> | status <id> | write <id> <qty> | list <id> <qty> <price> | fill <offerId> <qty> | cancel <offerId> | settle <id> <price> | settle-dia <id> | keeper [seconds] | exercise <id> <qty> | reclaim <id> <qty> | demo");
       console.log("flags (any command): --asset=stx (default) | --asset=sbtc | --dry-run (not demo)");
   }
 }
