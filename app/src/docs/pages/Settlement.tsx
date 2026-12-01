@@ -30,6 +30,12 @@ export function Settlement() {
           series expires rather than leave the timing to the other side.
         </li>
         <li>
+          Our rule: we submit settlement within 6 Bitcoin blocks (about an hour) of every expiry, with an automated keeper,
+          unless someone settles first. If DIA&apos;s feeds are stale at that moment, we settle on
+          the next update. Every settlement is a public transaction anyone can check against
+          the expiry block.
+        </li>
+        <li>
           The settle panel previews the price at that moment. If DIA publishes a new quote
           before your transaction is included in a block, the recorded price uses the newer
           quote.

@@ -227,7 +227,7 @@ unsuffixed name `covault-settler`, the version suffixes having been testnet
 artifacts of iterating before launch;
 the unwired v1 remains on-chain but is never referenced. **Status: Resolved.**
 
-### F-7. Settlement price is taken when the first settlement lands, not at expiry - Medium - Accepted
+### F-7. Settlement price is taken when the first settlement lands, not at expiry - Medium - Mitigated
 
 `covault-core` accepts a settlement at any time after expiry and checks only
 that the series has expired and has not already settled. The settler's
@@ -248,13 +248,16 @@ Reported independently in external review and confirmed against the
 contracts. The rule, a worked example, and the advice to settle as soon as a
 series expires are documented in
 [SETTLEMENT-METHODOLOGY.md](SETTLEMENT-METHODOLOGY.md) section 2 and on the
-docs site. A contract-level fix (pricing from the quotes nearest expiry, or a
-settlement deadline) needs a new settler and, as a change to the settlement
-methodology, Stacks Endowment approval; it is deferred. **Status: Accepted.**
+docs site. Mitigated by a published rule: we submit settlement within 6
+Bitcoin blocks of every expiry with an automated keeper, unless someone
+settles first, which leaves no window worth waiting for. A contract-level fix
+(pricing from the quotes nearest expiry, or a settlement deadline) needs a new
+settler and, as a change to the settlement methodology, Stacks Endowment
+approval; it is deferred. **Status: Mitigated.**
 
 No Critical findings remain open. All High findings are Resolved. Of the
-Medium findings, F-2 and F-6 are Resolved, and F-7 is Accepted: documented and
-bounded per series, with the contract-level fix deferred.
+Medium findings, F-2 and F-6 are Resolved, and F-7 is Mitigated by the
+published settlement rule, with the contract-level fix deferred.
 
 ## 6. What is verified vs. what remains a trust assumption
 

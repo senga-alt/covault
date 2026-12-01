@@ -177,6 +177,13 @@ Like a wrong price, a late settlement is bounded by the conservation
 invariant: it changes who receives a series' collateral, never how much
 leaves escrow.
 
+**Our settlement rule.** We submit settlement within 6 Bitcoin blocks (about an hour) of every expiry,
+unless someone settles first. An automated keeper (`npm run lifecycle --
+keeper` in `scripts/`) watches the chain, waits until both DIA quotes are
+inside the freshness window, and calls `settle-from-dia`. If the feeds are
+stale at expiry, it settles on the next update. Each settlement is a public
+transaction, so anyone can check its block against the series' expiry.
+
 ## 3. Risk disclosures: failure modes and fallbacks
 
 | Failure | Effect | Recovery |
@@ -186,7 +193,7 @@ leaves escrow.
 | Wrong price pushed by DIA | Mispriced settlement of series expiring inside that window | Bounded by construction: one price affects only the series it settles, and no payoff can exceed that series' locked collateral. Other series, other expiries, and the escrow invariant are unaffected. |
 | Settler bug | Settlement blocked or wrong price submitted | Same two bounds as above (per-series blast radius, capped payoff), plus the same governance path: re-point `core.set-oracle`. |
 | Feed abandoned without notice | Every settlement refuses with u206 until a replacement source is wired | Observed: DIA's `sBTC/USD` froze on 5 Aug 2026 with no announcement and stayed frozen until 19 Sep. Escrow is untouched and claims never expire, so the cost is delay, not loss. Recovery is the governance path above, or the TWAP path in section 5. |
-| Settlement lands well after expiry | The series settles at the price current when the transaction lands, which can differ from the price at expiry | By design: anyone can settle as soon as a series expires, so neither side has to wait on the other. Bounded by the conservation invariant: the timing changes who receives the collateral, never how much leaves escrow. |
+| Settlement lands well after expiry | The series settles at the price current when the transaction lands, which can differ from the price at expiry | Our rule: we settle within 6 Bitcoin blocks (about an hour) of every expiry with an automated keeper, and anyone can settle earlier. Bounded by the conservation invariant: the timing changes who receives the collateral, never how much leaves escrow. |
 | Feed value stalls while its timestamp refreshes | Settlement passes the freshness check at a price that has stopped tracking the market | Observed on DIA's `sBTC/USD`, which the settler does not read, between 19 Sep and 14 Oct 2026. Not detectable by a timestamp check. Bounded by the conservation invariant: a stale value changes who receives the collateral, never how much leaves escrow. The DEX TWAP path in section 5 would add an independent price to check against. |
 | sBTC depegs from BTC | Settlement prices the series off Bitcoin, not off the collateral held | Not recoverable in-contract and disclosed rather than mitigated: the contract cannot observe the peg. Bounded by the conservation invariant - a deviation changes who receives the collateral, never how much leaves escrow. |
 
