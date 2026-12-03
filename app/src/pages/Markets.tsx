@@ -15,6 +15,7 @@ import { StatusChip } from "../components/StatusChip";
 import { EmptyState } from "../components/EmptyState";
 import { PageHeader } from "../components/PageHeader";
 import { CornerOrnaments } from "../components/Guilloche";
+import { NETWORK } from "../lib/config";
 
 function TypeBadge({ isCall }: { isCall: boolean }) {
   // Categorical colors, not the gain/loss semantic pair: an instrument's type is
@@ -112,8 +113,18 @@ type StatusFilter = "all" | SeriesStatus;
 type AssetFilter = "all" | "stx" | "sbtc";
 
 
+// Mainnet series 3 and 4 are accidental duplicates of series 1 and 2, created in the same
+// Bitcoin block on 3 Dec 2026 and never written. Series cannot be deleted on-chain, so the
+// market list leaves them out; their pages still open by URL.
+const UNLISTED = NETWORK === "mainnet" ? new Set([3, 4]) : new Set<number>();
+
 export function Markets() {
-  const seriesQ = useQuery({ queryKey: ["series"], queryFn: getAllSeries, refetchInterval: 60_000 });
+  const seriesQ = useQuery({
+    queryKey: ["series"],
+    queryFn: getAllSeries,
+    refetchInterval: 60_000,
+    select: (all) => all.filter((s) => !UNLISTED.has(s.id)),
+  });
   const burnQ = useQuery({ queryKey: ["burn-height"], queryFn: getBurnHeight, refetchInterval: 60_000 });
   const offersQ = useQuery({ queryKey: ["all-offers"], queryFn: getAllOpenOffers, refetchInterval: 60_000 });
 
