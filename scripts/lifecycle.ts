@@ -26,6 +26,7 @@
  *   npm run lifecycle -- settle <id> <price>                # oracle-only manual path
  *   npm run lifecycle -- settle-dia <id>                    # settle from DIA, like the app
  *   npm run lifecycle -- keeper [seconds]                   # settle each series as it expires
+ *   npm run lifecycle -- create <strike> 0 --expiry=<burn height> --asset=sbtc  # exact expiry block
  *   npm run lifecycle -- keeper --once                      # one pass, then exit (scheduled jobs)
  *   npm run lifecycle -- exercise <id> <qty> [--asset=sbtc]
  *   npm run lifecycle -- reclaim <id> <qty> [--asset=sbtc]
@@ -297,7 +298,13 @@ async function balance() {
 async function create(strike: number, expiryAhead: number): Promise<{ id: number; expiry: number }> {
   const { address } = await loadSender();
   const countBefore = Number((await readOnly("get-series-count", [], address)).value);
-  const expiry = (await getBurnHeight()) + expiryAhead;
+  const burn = await getBurnHeight();
+  // --expiry=<burn height> sets an exact expiry block instead of a number of blocks ahead.
+  const at = process.argv.find((a) => a.startsWith("--expiry="));
+  const expiry = at ? Number(at.slice("--expiry=".length)) : burn + expiryAhead;
+  if (!Number.isInteger(expiry) || expiry <= burn) {
+    throw new Error(`expiry must be a burn height above the current one (#${burn}), got ${expiry}`);
+  }
   console.log(`Creating ${ASSET.toUpperCase()} put "${UNDERLYING}": strike=${strike} ${UNIT}, expiry=burn#${expiry} (id will be ${countBefore})`);
   // Creating a series moves no tokens.
   const txid = await callPublic("create-series", [
