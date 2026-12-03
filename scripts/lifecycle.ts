@@ -427,8 +427,8 @@ async function keeper(intervalSec: number) {
   const { address } = await loadSender();
   console.log(
     ONCE
-      ? `keeper on ${NETWORK}: one pass through ${CONTRACT_ADDRESS}.${SETTLER_NAME}`
-      : `keeper on ${NETWORK}: settling through ${CONTRACT_ADDRESS}.${SETTLER_NAME}, checking every ${intervalSec}s`,
+      ? `keeper on ${NETWORK} as ${address}: one pass through ${CONTRACT_ADDRESS}.${SETTLER_NAME}`
+      : `keeper on ${NETWORK} as ${address}: settling through ${CONTRACT_ADDRESS}.${SETTLER_NAME}, checking every ${intervalSec}s`,
   );
   for (;;) {
     let due = 0;
