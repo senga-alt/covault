@@ -91,3 +91,15 @@ Leave it running across each expiry. Settlement is permissionless, so the keeper
 fees; a separate wallet with a few STX keeps the deployer's key out of a long-running process.
 
 `npm run lifecycle -- settle-dia <id>` does the same for one series, by hand.
+
+### Running it on GitHub Actions
+
+`.github/workflows/keeper.yml` runs `keeper --once` (one pass, then exit) every 10 minutes on
+mainnet, so no machine has to stay awake. Add the keeper wallet's mnemonic as a repository secret
+named `KEEPER_MNEMONIC` (Settings, Secrets and variables, Actions). Until it is set, each run logs a
+warning and does nothing. The **Run workflow** button on the Actions tab triggers a pass by hand.
+
+GitHub runs scheduled jobs on a best-effort basis and can start them late when it is busy, so
+watch the first expiry and keep `settle-dia` as the fallback. A failed pass marks the run red and
+GitHub emails whoever last edited the workflow. In a public repository GitHub disables scheduled
+workflows after 60 days without commits; re-enable it from the Actions tab if that happens.

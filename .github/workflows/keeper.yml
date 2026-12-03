@@ -1,0 +1,62 @@
+name: Settlement keeper
+
+# Keeps Covault's published settlement rule: settlement within 6 Bitcoin blocks
+# (about an hour) of every expiry. Every 10 minutes it makes one pass over the
+# series on mainnet and settles any that have expired, through covault-settler.
+# Settlement is permissionless: the keeper wallet only pays fees and has no
+# owner powers. Its mnemonic lives in the KEEPER_MNEMONIC repository secret.
+# Every run's log is public, so anyone can check settlements against expiries.
+
+on:
+  schedule:
+    - cron: "3-59/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: settlement-keeper
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  keeper:
+    name: Settle expired series
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NETWORK: mainnet
+      CONTRACT_ADDRESS: SP1MY48S0Y1W4436P0VDTZCD9EW3EJPAW1WV3SA4Q
+      MNEMONIC: ${{ secrets.KEEPER_MNEMONIC }}
+    defaults:
+      run:
+        working-directory: scripts
+    steps:
+      - name: Check the keeper wallet is configured
+        id: configured
+        working-directory: .
+        run: |
+          if [ -z "$MNEMONIC" ]; then
+            echo "::warning::KEEPER_MNEMONIC is not set, so the keeper did nothing."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.configured.outputs.ok == 'true'
+
+      - uses: actions/setup-node@v5
+        if: steps.configured.outputs.ok == 'true'
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: scripts/package-lock.json
+
+      - name: Install
+        if: steps.configured.outputs.ok == 'true'
+        run: npm ci
+
+      - name: One keeper pass
+        if: steps.configured.outputs.ok == 'true'
+        run: npm run lifecycle -- keeper --once

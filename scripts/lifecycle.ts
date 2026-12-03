@@ -26,6 +26,7 @@
  *   npm run lifecycle -- settle <id> <price>                # oracle-only manual path
  *   npm run lifecycle -- settle-dia <id>                    # settle from DIA, like the app
  *   npm run lifecycle -- keeper [seconds]                   # settle each series as it expires
+ *   npm run lifecycle -- keeper --once                      # one pass, then exit (scheduled jobs)
  *   npm run lifecycle -- exercise <id> <qty> [--asset=sbtc]
  *   npm run lifecycle -- reclaim <id> <qty> [--asset=sbtc]
  *   npm run lifecycle -- demo [--asset=sbtc]   # create + write, wait for expiry, settle + exercise + reclaim
@@ -82,6 +83,9 @@ const ASSET: Asset = process.argv.includes("--asset=sbtc") ? "sbtc" : "stx";
 // --dry-run builds and signs the transaction, prints its post-conditions, and stops
 // before broadcasting. Single commands only.
 const DRY_RUN = process.argv.includes("--dry-run");
+// --once makes the keeper do a single pass and exit (for a scheduled job such as
+// GitHub Actions); a failed pass exits non-zero so the job shows red.
+const ONCE = process.argv.includes("--once");
 
 // --underlying=NAME sets the series' underlying pair label (<= 16 printable ASCII chars,
 // the contract's string-ascii limit). NOT just cosmetic: covault-settler derives the
@@ -421,8 +425,13 @@ async function feedsFresh(sender: string): Promise<boolean> {
 // `intervalSec` seconds and waits out stale feeds instead of sending a failing call.
 async function keeper(intervalSec: number) {
   const { address } = await loadSender();
-  console.log(`keeper on ${NETWORK}: settling through ${CONTRACT_ADDRESS}.${SETTLER_NAME}, checking every ${intervalSec}s`);
+  console.log(
+    ONCE
+      ? `keeper on ${NETWORK}: one pass through ${CONTRACT_ADDRESS}.${SETTLER_NAME}`
+      : `keeper on ${NETWORK}: settling through ${CONTRACT_ADDRESS}.${SETTLER_NAME}, checking every ${intervalSec}s`,
+  );
   for (;;) {
+    let due = 0;
     try {
       const count = Number((await readOnly("get-series-count", [], address)).value);
       const burn = await getBurnHeight();
@@ -430,16 +439,20 @@ async function keeper(intervalSec: number) {
         const s = (await readOnly("get-series", [Cl.uint(id)], address)).value?.value;
         if (!s || s.settled.value || burn < Number(s.expiry.value) || !DIA_PAIRS.includes(s.underlying.value)) continue;
         if (!(await feedsFresh(address))) {
+          due++;
           console.log(`  series ${id} expired at burn #${s.expiry.value}; DIA feeds are stale, waiting for the next update`);
           continue;
         }
+        due++;
         console.log(`  series ${id} expired at burn #${s.expiry.value} (now #${burn}); settling`);
         await settleDia(id);
       }
+      if (ONCE && due === 0) console.log(`  nothing to settle at burn #${burn}`);
     } catch (e) {
       console.error(`  ${e instanceof Error ? e.message : e}; retrying next round`);
+      if (ONCE) process.exitCode = 1;
     }
-    if (DRY_RUN) return;
+    if (DRY_RUN || ONCE) return;
     await sleep(intervalSec * 1000);
   }
 }
@@ -501,7 +514,7 @@ async function main() {
     case "demo": return demo();
     default:
       console.log("commands: whoami | balance | create <strike> <expiryAhead> | status <id> | write <id> <qty> | list <id> <qty> <price> | fill <offerId> <qty> | cancel <offerId> | settle <id> <price> | settle-dia <id> | keeper [seconds] | exercise <id> <qty> | reclaim <id> <qty> | demo");
-      console.log("flags (any command): --asset=stx (default) | --asset=sbtc | --dry-run (not demo)");
+      console.log("flags (any command): --asset=stx (default) | --asset=sbtc | --dry-run (not demo) | --once (keeper)");
   }
 }
 
