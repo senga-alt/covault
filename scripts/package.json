@@ -6,6 +6,7 @@
   "description": "Stacks.js lifecycle scripts for the deployed covault-core contract.",
   "scripts": {
     "lifecycle": "tsx lifecycle.ts",
+    "alert": "tsx activity-alert.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

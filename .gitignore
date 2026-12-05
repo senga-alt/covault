@@ -57,3 +57,6 @@ docs/MARKET-MAKER-BRIEF.md
 docs/OUTREACH-PLAN.md
 docs/PARTNER-OUTREACH.md
 docs/M3-TRACKER.md
+
+# activity alert cursor (kept in the Actions cache, not the repo)
+scripts/.activity-alert-state.json

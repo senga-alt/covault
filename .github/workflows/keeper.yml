@@ -6,11 +6,18 @@ name: Settlement keeper
 # Settlement is permissionless: the keeper wallet only pays fees and has no
 # owner powers. Its mnemonic lives in the KEEPER_MNEMONIC repository secret.
 # Every run's log is public, so anyone can check settlements against expiries.
+# After each pass it also alerts the team on Telegram about outside activity
+# (see the Activity alert steps below).
 
 on:
   schedule:
     - cron: "3-59/10 * * * *"
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Send a test message to the Telegram chat instead of checking for activity"
+        type: boolean
+        default: false
 
 concurrency:
   group: settlement-keeper
@@ -60,3 +67,30 @@ jobs:
       - name: One keeper pass
         if: steps.configured.outputs.ok == 'true'
         run: npm run lifecycle -- keeper --once
+
+      # Activity alert: posts to the team's Telegram chat when a wallet outside the
+      # team uses covault-core. Read-only, and runs even if the keeper pass failed.
+      # The newest reported block is kept in the Actions cache so nothing repeats.
+      - name: Restore the activity alert cursor
+        if: steps.configured.outputs.ok == 'true' && !cancelled()
+        uses: actions/cache/restore@v4
+        with:
+          path: scripts/.activity-alert-state.json
+          key: activity-alert-${{ github.run_id }}
+          restore-keys: activity-alert-
+
+      - name: Activity alert
+        if: steps.configured.outputs.ok == 'true' && !cancelled()
+        env:
+          MNEMONIC: ""
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TEAM_ADDRESSES: SP3RZMYBMZ65RM0MVVTJHWQA8YF207HGR7C09MB84
+        run: npm run alert -- ${{ inputs.test_alert && '--test' || '' }}
+
+      - name: Save the activity alert cursor
+        if: steps.configured.outputs.ok == 'true' && !cancelled() && hashFiles('scripts/.activity-alert-state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: scripts/.activity-alert-state.json
+          key: activity-alert-${{ github.run_id }}-${{ github.run_attempt }}

@@ -103,3 +103,26 @@ GitHub runs scheduled jobs on a best-effort basis and can start them late when i
 watch the first expiry and keep `settle-dia` as the fallback. A failed pass marks the run red and
 GitHub emails whoever last edited the workflow. In a public repository GitHub disables scheduled
 workflows after 60 days without commits; re-enable it from the Actions tab if that happens.
+
+### Activity alert on Telegram
+
+After each keeper pass, the same workflow runs `npm run alert`, which posts to a Telegram chat
+whenever a wallet outside the team succeeds at a covault-core call: a fill, a write, a new offer,
+a claim. It is read-only and needs no mnemonic. It remembers the newest block it has reported in the
+Actions cache, so each transaction is announced once, and the public log shows only txids.
+
+Setup, once:
+
+1. In Telegram, message @BotFather, send `/newbot`, and copy the token it gives you.
+2. Add the bot to the chat that should get alerts (or open a direct chat with it), and send any
+   message there.
+3. Open `https://api.telegram.org/bot<token>/getUpdates` in a browser and copy the `chat` `id`
+   (a group's id starts with a minus sign).
+4. Add two repository secrets: `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
+5. On the Actions tab, open Settlement keeper, choose Run workflow, tick "Send a test message", and
+   run it. The chat should get a "connected" message.
+
+Until both secrets are set, the step logs a notice and does nothing. Its first real run reports any
+outside activity there has been so far. If Telegram refuses a message, the run fails and the same
+activity is retried on the next pass. `TEAM_ADDRESSES` in the workflow lists the team wallets
+besides the deployer, whose activity never triggers an alert.
