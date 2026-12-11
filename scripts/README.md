@@ -99,8 +99,19 @@ mainnet, so no machine has to stay awake. Add the keeper wallet's mnemonic as a 
 named `KEEPER_MNEMONIC` (Settings, Secrets and variables, Actions). Until it is set, each run logs a
 warning and does nothing. The **Run workflow** button on the Actions tab triggers a pass by hand.
 
-GitHub runs scheduled jobs on a best-effort basis and can start them late when it is busy, so
-watch the first expiry and keep `settle-dia` as the fallback. A failed pass marks the run red and
+GitHub runs scheduled jobs on a best-effort basis, and in practice it started this one only every
+5 to 17 hours. So an external timer (cron-job.org) also starts the workflow every 10 minutes,
+through GitHub's API:
+
+- `POST https://api.github.com/repos/senga-alt/covault/actions/workflows/keeper.yml/dispatches`
+- headers `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`,
+  `Content-Type: application/json`; body `{"ref":"main"}`
+- the token is a fine-grained one for this repository only, with Actions read and write and
+  nothing else, so whoever holds it can only start or cancel runs. A good call returns 204.
+
+The GitHub schedule stays as a backup. Tokens expire, so renew it before the date GitHub shows,
+and leave the timer's failure emails on. At each expiry, still check that a settlement landed,
+and keep `settle-dia` or the site's Settle button as the fallback. A failed pass marks the run red and
 GitHub emails whoever last edited the workflow. In a public repository GitHub disables scheduled
 workflows after 60 days without commits; re-enable it from the Actions tab if that happens.
 
