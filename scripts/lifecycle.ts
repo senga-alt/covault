@@ -143,15 +143,33 @@ async function readOnly(
   contractAddress = CONTRACT_ADDRESS,
   contractName = CONTRACT_NAME
 ): Promise<any> {
-  const cv = await fetchCallReadOnlyFunction({
-    contractAddress,
-    contractName,
-    functionName: fn,
-    functionArgs: args,
-    senderAddress: sender,
-    network: NETWORK,
-  });
+  const cv = await withRetry(`read ${fn}`, () =>
+    fetchCallReadOnlyFunction({
+      contractAddress,
+      contractName,
+      functionName: fn,
+      functionArgs: args,
+      senderAddress: sender,
+      network: NETWORK,
+    })
+  );
   return cvToJSON(cv);
+}
+
+// Reads are safe to repeat, so a brief API outage (Hiro returns 504 now and then) is
+// retried here instead of failing the whole keeper pass. Broadcasts are never retried.
+const RETRY_DELAYS_MS = [5_000, 15_000];
+async function withRetry<T>(label: string, fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (attempt >= RETRY_DELAYS_MS.length) throw e;
+      const msg = (e instanceof Error ? e.message : String(e)).split("\n")[0].slice(0, 120);
+      console.log(`  ${label} failed (${msg}); retrying in ${RETRY_DELAYS_MS[attempt] / 1000}s`);
+      await sleep(RETRY_DELAYS_MS[attempt]);
+    }
+  }
 }
 
 // Deny mode, as in the dApp: the transaction aborts on-chain unless every token movement
@@ -215,9 +233,13 @@ async function waitForTx(txid: string, label: string): Promise<void> {
 }
 
 async function getBurnHeight(): Promise<number> {
-  const r = await fetch(`${API}/v2/info`);
-  const j = (await r.json()) as any;
-  return j.burn_block_height as number;
+  return withRetry("read burn height", async () => {
+    const r = await fetch(`${API}/v2/info`);
+    if (!r.ok) throw new Error(`Response ${r.status} from /v2/info`);
+    const j = (await r.json()) as any;
+    if (typeof j.burn_block_height !== "number") throw new Error("no burn_block_height in /v2/info");
+    return j.burn_block_height as number;
+  });
 }
 
 const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
