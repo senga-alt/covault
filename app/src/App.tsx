@@ -22,6 +22,7 @@ const DocsSettlement = lazy(() => import("./docs/pages/Settlement").then((m) => 
 const DocsFees = lazy(() => import("./docs/pages/Fees").then((m) => ({ default: m.Fees })));
 const DocsContract = lazy(() => import("./docs/pages/Contract").then((m) => ({ default: m.Contract })));
 const DocsErrors = lazy(() => import("./docs/pages/Errors").then((m) => ({ default: m.Errors })));
+const DocsFaq = lazy(() => import("./docs/pages/Faq").then((m) => ({ default: m.Faq })));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, retry: 2 } },
@@ -58,6 +59,7 @@ export default function App() {
               <Route path="fees" element={<DocsFees />} />
               <Route path="contract" element={<DocsContract />} />
               <Route path="errors" element={<DocsErrors />} />
+              <Route path="faq" element={<DocsFaq />} />
               <Route path="*" element={<NotFound />} />
             </Route>
             <Route path="*" element={<NotFound />} />

@@ -19,6 +19,7 @@ collateral they lock, and the holder's maximum gain can never exceed it.
 - [Fees](https://covault.org/docs/fees): protocol fee model
 - [Contract](https://covault.org/docs/contract): public functions and read-only entry points
 - [Error codes](https://covault.org/docs/errors): every contract error and what triggers it
+- [Questions](https://covault.org/docs/faq): short answers on audits, owner powers, prices and claiming
 
 ## Source
 

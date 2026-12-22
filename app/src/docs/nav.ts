@@ -30,6 +30,7 @@ export const DOCS_NAV: DocsNavSection[] = [
     items: [
       { slug: "contract", title: "Contracts", description: "Addresses and public functions" },
       { slug: "errors", title: "Error codes", description: "Every error, in plain language" },
+      { slug: "faq", title: "Questions", description: "Short answers on safety, prices and claiming" },
     ],
   },
 ];
